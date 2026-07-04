@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>旅行先 ランダムピッカー スピンホイール</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: 'Segoe UI', system-ui, sans-serif; }
+  #wheelCanvas { cursor: pointer; }
+  @keyframes resultIn { from { opacity:0; transform:scale(0.8) translateY(20px); } to { opacity:1; transform:none; } }
+  .result-in { animation: resultIn 0.5s cubic-bezier(0.34,1.56,0.64,1); }
+</style>
+</head>
+<body class="bg-gradient-to-br from-sky-50 via-blue-50 to-cyan-50 min-h-screen">
+
+<div class="max-w-2xl mx-auto px-4 py-6">
+  <h1 class="text-3xl font-bold text-center text-sky-800 mb-1">✈️ 旅行先 スピンホイール</h1>
+  <p class="text-center text-sky-500 text-sm mb-6">ランダム旅行先ピッカー</p>
+
+  <!-- Filters -->
+  <div class="bg-white rounded-2xl shadow-md p-5 mb-5">
+    <h2 class="text-base font-semibold text-slate-700 mb-3">🎛️ 旅行スタイルを選択</h2>
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div>
+        <label class="block text-sm text-slate-600 mb-1 font-medium" for="budget">予算</label>
+        <select id="budget" aria-label="予算"
+          class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400">
+          <option value="all">すべて</option>
+          <option value="cheap">5万円以下</option>
+          <option value="mid">〜10万円</option>
+          <option value="high">〜20万円</option>
+          <option value="luxury">制限なし</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-sm text-slate-600 mb-1 font-medium" for="style">スタイル</label>
+        <select id="style" aria-label="スタイル"
+          class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400">
+          <option value="all">すべて</option>
+          <option value="adventure">冒険</option>
+          <option value="relax">リラックス</option>
+          <option value="gourmet">グルメ</option>
+          <option value="culture">文化</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-sm text-slate-600 mb-1 font-medium" for="days">日数</label>
+        <select id="days" aria-label="日数"
+          class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400">
+          <option value="all">すべて</option>
+          <option value="short">1〜3日</option>
+          <option value="week">4〜7日</option>
+          <option value="long">1週間以上</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- Wheel -->
+  <div class="flex flex-col items-center mb-5">
+    <div class="relative">
+      <canvas id="wheelCanvas" width="340" height="340" aria-label="旅行先スピンホイール" role="img"></canvas>
+      <!-- Pointer -->
+      <div class="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1 text-3xl pointer-events-none select-none">▼</div>
+    </div>
+    <button onclick="spin()" id="spinBtn" aria-label="スピン"
+      class="mt-4 bg-sky-500 hover:bg-sky-400 disabled:bg-slate-400 text-white font-bold px-10 py-3 rounded-2xl text-lg shadow-lg transition-colors">
+      🎰 スピン！
+    </button>
+    <p class="text-xs text-slate-400 mt-2" id="filterCount"></p>
+  </div>
+
+  <!-- Result -->
+  <div id="result" class="hidden"></div>
+</div>
+
+<script>
+const destinations = [
+  // 国内
+  { name: '京都', flag: '🇯🇵', region: '国内', highlight: '金閣寺・祇園・嵐山', season: '春・秋', cost: 'cheap', style: 'culture', days: 'short', budget: 'cheap' },
+  { name: '沖縄', flag: '🇯🇵', region: '国内', highlight: '美ら海水族館・慶良間諸島', season: '夏', cost: 'mid', style: 'relax', days: 'short', budget: 'cheap' },
+  { name: '北海道', flag: '🇯🇵', region: '国内', highlight: '富良野・小樽・羅臼', season: '夏・冬', cost: 'mid', style: 'relax', days: 'week', budget: 'mid' },
+  { name: '奈良', flag: '🇯🇵', region: '国内', highlight: '東大寺・春日大社・吉野山', season: '春', cost: 'cheap', style: 'culture', days: 'short', budget: 'cheap' },
+  { name: '箱根', flag: '🇯🇵', region: '国内', highlight: '温泉・芦ノ湖・彫刻の森', season: '通年', cost: 'cheap', style: 'relax', days: 'short', budget: 'cheap' },
+  { name: '富士山麓', flag: '🇯🇵', region: '国内', highlight: '富士五湖・河口湖・精進湖', season: '夏・秋', cost: 'cheap', style: 'adventure', days: 'short', budget: 'cheap' },
+  { name: '鹿児島', flag: '🇯🇵', region: '国内', highlight: '桜島・屋久島・知覧', season: '春・秋', cost: 'mid', style: 'culture', days: 'week', budget: 'mid' },
+  { name: '金沢', flag: '🇯🇵', region: '国内', highlight: '兼六園・ひがし茶屋街・近江町', season: '春・秋', cost: 'cheap', style: 'gourmet', days: 'short', budget: 'cheap' },
+  // アジア
+  { name: '台湾', flag: '🇹🇼', region: '近距離海外', highlight: '九份・夜市・太魯閣', season: '春・秋', cost: 'cheap', style: 'gourmet', days: 'short', budget: 'cheap' },
+  { name: '韓国・ソウル', flag: '🇰🇷', region: '近距離海外', highlight: 'K-POP聖地・景福宮・明洞', season: '春・秋', cost: 'cheap', style: 'culture', days: 'short', budget: 'cheap' },
+  { name: 'バリ島', flag: '🇮🇩', region: '東南アジア', highlight: 'ウブド・クタビーチ・棚田', season: '乾季（5-9月）', cost: 'mid', style: 'relax', days: 'week', budget: 'mid' },
+  { name: 'タイ・バンコク', flag: '🇹🇭', region: '東南アジア', highlight: '王宮・ストリートフード・寺院', season: '11-2月', cost: 'cheap', style: 'gourmet', days: 'week', budget: 'cheap' },
+  { name: 'チェンマイ', flag: '🇹🇭', region: '東南アジア', highlight: '象と触れ合い・古城・山岳族', season: '11-2月', cost: 'cheap', style: 'adventure', days: 'week', budget: 'cheap' },
+  { name: 'ベトナム・ハノイ', flag: '🇻🇳', region: '東南アジア', highlight: 'ハロン湾・旧市街・フォー', season: '10-4月', cost: 'cheap', style: 'culture', days: 'week', budget: 'cheap' },
+  { name: 'シンガポール', flag: '🇸🇬', region: '東南アジア', highlight: 'マリーナベイ・チキンライス・植物園', season: '通年', cost: 'high', style: 'gourmet', days: 'short', budget: 'high' },
+  { name: 'ハワイ', flag: '🇺🇸', region: '太平洋', highlight: 'ワイキキ・ハレアカラ・コナコーヒー', season: '通年', cost: 'high', style: 'relax', days: 'week', budget: 'high' },
+  // ヨーロッパ
+  { name: 'パリ', flag: '🇫🇷', region: 'ヨーロッパ', highlight: 'エッフェル塔・ルーブル・マカロン', season: '5-9月', cost: 'high', style: 'culture', days: 'week', budget: 'high' },
+  { name: 'ローマ', flag: '🇮🇹', region: 'ヨーロッパ', highlight: 'コロッセオ・バチカン・パスタ', season: '4-6月・9-10月', cost: 'high', style: 'culture', days: 'week', budget: 'high' },
+  { name: 'バルセロナ', flag: '🇪🇸', region: 'ヨーロッパ', highlight: 'サグラダファミリア・ゴシック地区・タパス', season: '5-9月', cost: 'high', style: 'gourmet', days: 'week', budget: 'high' },
+  { name: 'プラハ', flag: '🇨🇿', region: 'ヨーロッパ', highlight: 'プラハ城・旧市街広場・中世建築', season: '5-9月', cost: 'mid', style: 'culture', days: 'week', budget: 'mid' },
+  { name: 'アイスランド', flag: '🇮🇸', region: 'ヨーロッパ', highlight: 'オーロラ・間欠泉・溶岩地帯', season: '9-3月（オーロラ）', cost: 'luxury', style: 'adventure', days: 'week', budget: 'luxury' },
+  { name: 'ノルウェー', flag: '🇳🇴', region: 'ヨーロッパ', highlight: 'フィヨルド・ベルゲン・オスロ', season: '6-8月', cost: 'luxury', style: 'adventure', days: 'long', budget: 'luxury' },
+  { name: 'クロアチア・ドブロブニク', flag: '🇭🇷', region: 'ヨーロッパ', highlight: 'アドリア海・旧市街・城壁', season: '5-9月', cost: 'high', style: 'relax', days: 'week', budget: 'high' },
+  // 長期旅行
+  { name: 'ニュージーランド', flag: '🇳🇿', region: 'オセアニア', highlight: 'フィヨルドランド・バンジー・ワイン', season: '12-2月', cost: 'high', style: 'adventure', days: 'long', budget: 'high' },
+  { name: 'ペルー・マチュピチュ', flag: '🇵🇪', region: '南米', highlight: 'マチュピチュ・クスコ・ナスカ', season: '5-9月', cost: 'high', style: 'adventure', days: 'long', budget: 'high' },
+  { name: 'タンザニア', flag: '🇹🇿', region: 'アフリカ', highlight: 'セレンゲティ・キリマンジャロ・ザンジバル', season: '6-10月', cost: 'luxury', style: 'adventure', days: 'long', budget: 'luxury' },
+  { name: 'モルディブ', flag: '🇲🇻', region: '南アジア', highlight: '水上コテージ・珊瑚礁・無人島', season: '11-4月', cost: 'luxury', style: 'relax', days: 'week', budget: 'luxury' },
+  { name: 'カナダ・バンクーバー', flag: '🇨🇦', region: '北米', highlight: 'ロッキー山脈・バンフ・カナディアンフード', season: '7-9月', cost: 'high', style: 'adventure', days: 'long', budget: 'high' },
+  { name: 'モロッコ', flag: '🇲🇦', region: 'アフリカ', highlight: 'サハラ砂漠・マラケシュ・タジン鍋', season: '3-5月・9-11月', cost: 'mid', style: 'culture', days: 'week', budget: 'mid' },
+  { name: 'ポルトガル・リスボン', flag: '🇵🇹', region: 'ヨーロッパ', highlight: 'ファド・エッグタルト・路面電車', season: '4-10月', cost: 'mid', style: 'gourmet', days: 'week', budget: 'mid' },
+];
+
+let filtered = [...destinations];
+let spinning = false;
+let angle = 0;
+let selectedDest = null;
+
+function getFiltered() {
+  const budget = document.getElementById('budget').value;
+  const style = document.getElementById('style').value;
+  const days = document.getElementById('days').value;
+  return destinations.filter(d =>
+    (budget === 'all' || d.budget === budget) &&
+    (style === 'all' || d.style === style) &&
+    (days === 'all' || d.days === days)
+  );
+}
+
+function drawWheel(rotation = 0) {
+  const canvas = document.getElementById('wheelCanvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const cx = W/2, cy = H/2, r = W/2 - 10;
+  ctx.clearRect(0, 0, W, H);
+  if (filtered.length === 0) {
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = 'bold 16px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('条件に合う目的地がありません', cx, cy);
+    return;
+  }
+  const slice = (2 * Math.PI) / filtered.length;
+  const colors = ['#38bdf8','#818cf8','#f472b6','#34d399','#fb923c','#a78bfa','#fbbf24','#60a5fa'];
+  filtered.forEach((dest, i) => {
+    const start = rotation + i * slice;
+    const end = start + slice;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, r, start, end);
+    ctx.closePath();
+    ctx.fillStyle = colors[i % colors.length];
+    ctx.fill();
+    ctx.strokeStyle = 'white';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    // Label
+    const midAngle = start + slice / 2;
+    const labelR = r * 0.68;
+    const lx = cx + Math.cos(midAngle) * labelR;
+    const ly = cy + Math.sin(midAngle) * labelR;
+    ctx.save();
+    ctx.translate(lx, ly);
+    ctx.rotate(midAngle + Math.PI/2);
+    ctx.fillStyle = 'white';
+    ctx.font = `bold ${filtered.length > 15 ? 10 : 12}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText(dest.flag + dest.name, 0, 0);
+    ctx.restore();
+  });
+  // Center circle
+  ctx.beginPath();
+  ctx.arc(cx, cy, 28, 0, 2*Math.PI);
+  ctx.fillStyle = 'white';
+  ctx.fill();
+  ctx.fillStyle = '#334155';
+  ctx.font = 'bold 13px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('✈️', cx, cy + 5);
+}
+
+function spin() {
+  filtered = getFiltered();
+  if (filtered.length === 0) { alert('条件に合う旅行先がありません。フィルターを変更してください。'); return; }
+  if (spinning) return;
+  spinning = true;
+  document.getElementById('spinBtn').disabled = true;
+  document.getElementById('result').classList.add('hidden');
+
+  const targetIdx = Math.floor(Math.random() * filtered.length);
+  const sliceAngle = (2 * Math.PI) / filtered.length;
+  const rotations = 5 + Math.random() * 5; // 5-10 full spins
+  const targetAngle = rotations * 2 * Math.PI + (Math.PI * 1.5) - (targetIdx * sliceAngle + sliceAngle / 2);
+
+  const duration = 4000;
+  const startTime = performance.now();
+  const startAngle = angle;
+
+  function easeOut(t) { return 1 - Math.pow(1 - t, 4); }
+
+  function frame(now) {
+    const elapsed = now - startTime;
+    const t = Math.min(elapsed / duration, 1);
+    angle = startAngle + targetAngle * easeOut(t);
+    drawWheel(angle);
+    if (t < 1) {
+      requestAnimationFrame(frame);
+    } else {
+      spinning = false;
+      document.getElementById('spinBtn').disabled = false;
+      selectedDest = filtered[targetIdx];
+      showResult(selectedDest);
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+function showResult(dest) {
+  const costLabels = { cheap: '5万円以下', mid: '〜10万円', high: '〜20万円', luxury: '制限なし' };
+  const styleLabels = { adventure: '冒険', relax: 'リラックス', gourmet: 'グルメ', culture: '文化' };
+  const daysLabels = { short: '1〜3日', week: '4〜7日', long: '1週間以上' };
+  const el = document.getElementById('result');
+  el.classList.remove('hidden');
+  el.innerHTML = `
+    <div class="bg-white rounded-2xl shadow-xl p-6 result-in border-2 border-sky-300">
+      <div class="text-center">
+        <div class="text-5xl mb-2">${dest.flag}</div>
+        <h2 class="text-3xl font-bold text-sky-800 mb-1">${dest.name}</h2>
+        <div class="text-sm text-slate-500 mb-4">${dest.region}</div>
+      </div>
+      <div class="grid grid-cols-3 gap-3 mb-4">
+        <div class="bg-sky-50 rounded-xl p-3 text-center">
+          <div class="text-xs text-sky-600 font-medium">予算目安</div>
+          <div class="font-bold text-sky-800">${costLabels[dest.budget]}</div>
+        </div>
+        <div class="bg-purple-50 rounded-xl p-3 text-center">
+          <div class="text-xs text-purple-600 font-medium">スタイル</div>
+          <div class="font-bold text-purple-800">${styleLabels[dest.style]}</div>
+        </div>
+        <div class="bg-green-50 rounded-xl p-3 text-center">
+          <div class="text-xs text-green-600 font-medium">推奨日数</div>
+          <div class="font-bold text-green-800">${daysLabels[dest.days]}</div>
+        </div>
+      </div>
+      <div class="bg-slate-50 rounded-xl p-3 mb-4">
+        <div class="text-xs text-slate-500 font-medium mb-1">🌟 ハイライト</div>
+        <div class="text-slate-700 font-medium">${dest.highlight}</div>
+      </div>
+      <div class="bg-amber-50 rounded-xl p-3 mb-4">
+        <div class="text-xs text-amber-600 font-medium mb-1">📅 ベストシーズン</div>
+        <div class="text-amber-800 font-medium">${dest.season}</div>
+      </div>
+      <button onclick="spin()" aria-label="もう一度スピン"
+        class="w-full bg-sky-500 hover:bg-sky-400 text-white font-bold py-3 rounded-xl transition-colors text-lg">
+        🎰 もう一度！
+      </button>
+    </div>`;
+}
+
+['budget','style','days'].forEach(id => {
+  document.getElementById(id).addEventListener('change', () => {
+    filtered = getFiltered();
+    document.getElementById('filterCount').textContent = `${filtered.length}件の目的地が対象`;
+    drawWheel(angle);
+    document.getElementById('result').classList.add('hidden');
+  });
+});
+
+window.addEventListener('load', () => {
+  filtered = getFiltered();
+  document.getElementById('filterCount').textContent = `${filtered.length}件の目的地が対象`;
+  drawWheel(0);
+});
+</script>
+</body>
+</html>
